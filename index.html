@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para Angeles ❤️</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; overflow: hidden;
+            background: #0d0221;
+            font-family: 'Courier New', Courier, monospace;
+            color: #fff;
+        }
+        #game-container { position: relative; width: 100vw; height: 100vh; }
+        canvas { display: block; cursor: none; }
+
+        /* Pantalla de Inicio */
+        #overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(13, 2, 33, 0.95);
+            display: flex; flex-direction: column; justify-content: center;
+            align-items: center; text-align: center; z-index: 10;
+        }
+        #typewriter {
+            font-size: 1.4rem; margin-bottom: 30px; max-width: 85%;
+            color: #ff85a2; text-shadow: 0 0 10px rgba(255, 133, 162, 0.5);
+        }
+        button {
+            padding: 12px 30px; font-size: 1.1rem;
+            background: transparent; border: 2px solid #ff4bb4;
+            color: #ff4bb4; border-radius: 30px; cursor: pointer;
+            transition: 0.3s; box-shadow: 0 0 10px rgba(255, 75, 180, 0.3);
+        }
+        button:hover { background: #ff4bb4; color: white; box-shadow: 0 0 20px #ff4bb4; }
+
+        /* Interfaz de Juego */
+        #message-popup {
+            position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+            background: rgba(255, 192, 203, 0.15); backdrop-filter: blur(8px);
+            padding: 20px; border-radius: 20px; border: 1px solid #ffd700;
+            opacity: 0; transition: 0.5s; text-align: center; width: 80%;
+            color: #fff; font-style: italic;
+        }
+        #love-counter {
+            position: absolute; top: 20px; right: 20px; font-size: 1.2rem; color: #ffd700;
+        }
+
+        /* Pantalla Final */
+        #final-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #4a001f, #0d0221);
+            display: none; flex-direction: column; justify-content: center;
+            align-items: center; z-index: 20; text-align: center; padding: 25px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="overlay">
+        <div id="typewriter"></div>
+        <button id="start-btn">Comenzar nuestro viaje</button>
+    </div>
+
+    <div id="love-counter">Recuerdos: <span id="count">0</span>/8</div>
+    <div id="message-popup"></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="final-screen">
+        <h1 style="color: #ffd700; font-size: 2.5rem; margin-bottom: 10px;">❤️ Angeles ❤️</h1>
+        <p id="final-text" style="font-size: 1.3rem; max-width: 600px; line-height: 1.8; color: #ffcae9;"></p>
+        <div style="margin-top: 30px; font-size: 2rem;">💍✨🌹</div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const startBtn = document.getElementById('start-btn');
+    const overlay = document.getElementById('overlay');
+    const popup = document.getElementById('message-popup');
+    const finalScreen = document.getElementById('final-screen');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    // --- TEXTOS PERSONALIZADOS ---
+    const recuerdos = [
+        { txt: "Encontrarte fue el mejor accidente de mi vida.", emoji: "✨" },
+        { txt: "Tu nombre es mi palabra favorita, Angeles.", emoji: "👼" },
+        { txt: "Cada mensaje tuyo me hace sonreír como un tonto.", emoji: "📱" },
+        { txt: "Amo la forma en la que iluminas mis días.", emoji: "☀️" },
+        { txt: "Eres el sueño del que nunca quiero despertar.", emoji: "🌙" },
+        { txt: "Mi corazón late más fuerte cuando estás cerca.", emoji: "💓" },
+        { txt: "Gracias por ser mi paz en medio del caos.", emoji: "🌊" },
+        { txt: "Eres, y siempre serás, mi gran amor.", emoji: "🌹" }
+    ];
+
+    let player = { x: canvas.width / 2, y: canvas.height / 2 };
+    let items = [];
+    let collected = 0;
+    let gameActive = false;
+
+    // Máquina de escribir inicial
+    const introText = "Angeles, en este universo infinito, mi corazón siempre te busca a ti... ¿Me acompañas en este pequeño viaje?";
+    let charIdx = 0;
+    function type() {
+        if (charIdx < introText.length) {
+            document.getElementById("typewriter").innerHTML += introText.charAt(charIdx);
+            charIdx++;
+            setTimeout(type, 60);
+        }
+    }
+    type();
+
+    // Crear partículas y recuerdos
+    function initItems() {
+        items = recuerdos.map(r => ({
+            x: Math.random() * (canvas.width - 100) + 50,
+            y: Math.random() * (canvas.height - 100) + 50,
+            ...r,
+            done: false,
+            floatY: 0,
+            angle: Math.random() * Math.PI * 2
+        }));
+    }
+
+    function drawHeart(x, y, size, color, glow) {
+        ctx.save();
+        ctx.shadowBlur = glow ? 20 : 0;
+        ctx.shadowColor = color;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, y + size / 4);
+        ctx.quadraticCurveTo(x, y, x + size / 4, y);
+        ctx.quadraticCurveTo(x + size / 2, y, x + size / 2, y + size / 4);
+        ctx.quadraticCurveTo(x + size / 2, y, x + size * 3/4, y);
+        ctx.quadraticCurveTo(x + size, y, x + size, y + size / 4);
+        ctx.quadraticCurveTo(x + size, y + size / 2, x + size / 2, y + size * 3/4);
+        ctx.quadraticCurveTo(x, y + size / 2, x, y + size / 4);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function update() {
+        if (!gameActive) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Fondo (estrellas simples)
+        ctx.fillStyle = "rgba(255,255,255,0.3)";
+        for(let s=0; s<30; s++) {
+            ctx.beginPath();
+            ctx.arc((s*137)%canvas.width, (s*543)%canvas.height, 1, 0, Math.PI*2);
+            ctx.fill();
+        }
+
+        items.forEach(item => {
+            if (!item.done) {
+                item.angle += 0.05;
+                let yPos = item.y + Math.sin(item.angle) * 10;
+                
+                ctx.font = "35px serif";
+                ctx.fillText(item.emoji, item.x, yPos);
+
+                let dist = Math.hypot(player.x - item.x, player.y - yPos);
+                if (dist < 40) {
+                    item.done = true;
+                    collected++;
+                    document.getElementById("count").innerText = collected;
+                    showMsg(item.txt);
+                    if(collected === recuerdos.length) setTimeout(finish, 2500);
+                }
+            }
+        });
+
+        drawHeart(player.x - 15, player.y - 15, 30, "#ff4bb4", true);
+        requestAnimationFrame(update);
+    }
+
+    function showMsg(m) {
+        popup.innerText = m;
+        popup.style.opacity = 1;
+        setTimeout(() => popup.style.opacity = 0, 3500);
+    }
+
+    function finish() {
+        gameActive = false;
+        finalScreen.style.display = "flex";
+        document.getElementById("final-text").innerText = "No importa cuántas galaxias existan, mi alma eligió orbitar la tuya para siempre. Eres mi hogar y mi mayor aventura. Te amo con todo lo que soy, Angeles.";
+    }
+
+    // Controles (Mouse y Touch)
+    const move = (e) => {
+        let x = e.clientX || (e.touches && e.touches[0].clientX);
+        let y = e.clientY || (e.touches && e.touches[0].clientY);
+        player.x = x; player.y = y;
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('touchmove', (e) => { move(e); e.preventDefault(); }, {passive: false});
+
+    startBtn.addEventListener('click', () => {
+        overlay.style.display = "none";
+        initItems();
+        gameActive = true;
+        update();
+    });
+
+</script>
+</body>
+</html>
